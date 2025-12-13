@@ -22,6 +22,11 @@ namespace Redax.Domain
                 return false;
             }
 
+            if (!Directory.Exists(_outputDirectory))
+                Directory.CreateDirectory(_outputDirectory);
+
+            using var logScope = _logger.BeginScope("Beginning file process at {path}", path);
+
             // load each file in the directory, redact it, and save it to the output
             var files = Directory.GetFiles(path);
             foreach (var file in files)

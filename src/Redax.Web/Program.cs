@@ -1,10 +1,24 @@
+using Redax.Domain;
 using Redax.Web.Components;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddLogging();
+builder.Services.AddControllers();
+
+builder.Host.UseSerilog((ctx, cfg) =>
+{
+    cfg.WriteTo.Debug();
+});
+
+builder.Services
+    .AddSingleton<IRedactorFileRunner, RedactorFileRunner>()
+    .AddScoped(_ => new Redactor(_.GetRequiredService<IRedactorFileRunner>(), builder.Configuration["SanitizedOutputDirectory"]!.ToString(), _.GetRequiredService<ILogger<Redactor>>()));
 
 var app = builder.Build();
 
@@ -13,6 +27,7 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
+app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 
 app.UseStaticFiles();
 app.UseAntiforgery();
