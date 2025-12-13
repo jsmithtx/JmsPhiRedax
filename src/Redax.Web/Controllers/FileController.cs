@@ -1,10 +1,14 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.VisualBasic;
 using Redax.Domain;
+using Redax.Web.Model;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Net.Mime;
 
-namespace Redax.Web
+namespace Redax.Web.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
@@ -30,31 +34,24 @@ namespace Redax.Web
             if (!Directory.Exists(_inputDirectory)) // shortcut for now
                 Directory.CreateDirectory(_inputDirectory);
 
-            var list = new List<string>();
+            var list = new List<Model.FileResult>();
             foreach (var file in files)
             {
                 try
                 {
-                    await using FileStream fs = new($"{_inputDirectory}\\{file.Name}", FileMode.OpenOrCreate);
+                    await using FileStream fs = new($"{_inputDirectory}\\{file.FileName}", FileMode.OpenOrCreate);
                     await file.CopyToAsync(fs);
-                    list.Add(file.Name);
+                    list.Add(new Model.FileResult { Name = file.FileName, Uploaded = true, Processed = true });
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "File {file} did not upload due to error: {message}", file.Name, ex.Message);
+                    _logger.LogError(ex, "File {file} did not upload due to error: {message}", file.FileName, ex.Message);
+                    list.Add(new Model.FileResult { Name = file.FileName });
                 }
             }
 
-            return new CreatedResult("Files", list);
-        }
-
-
-        [HttpPost("execute")]
-        public async Task<ContentResult> ProcessFiles()
-        {
-            var result = await _redactor.ProcessFilesAsync(_inputDirectory);
-
-            return Content(result.ToString());
+            var result = await _redactor.ProcessFilesAsync(_inputDirectory);            
+            return new CreatedResult(new Uri($"{Request.Scheme}://{Request.Host}/"), list);
         }
     }
 }

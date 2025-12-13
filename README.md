@@ -4,7 +4,11 @@ This application processes text files in a certain format and redacts sensitive 
 
 ## Installation and Build
 
-* Please ensure net8 is installed on the machine. 
+
+### Dependencies
+* net8 
+
+### Build
 * Execute `dotnet build` at the command line from the root solution folder.
 
 IMPORTANT: The application should be run *as Administrator* and a temp directory `c:\temp` should exist locally (this is the default output). You may override that output in the `appsettings.json` file for the setting `SanitizedOutputDirectory`.

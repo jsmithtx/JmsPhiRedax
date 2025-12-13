@@ -10,10 +10,12 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddLogging();
 builder.Services.AddControllers();
+builder.Services.AddHttpClient();
 
 builder.Host.UseSerilog((ctx, cfg) =>
 {
     cfg.WriteTo.Debug();
+    cfg.WriteTo.Console();
 });
 
 builder.Services

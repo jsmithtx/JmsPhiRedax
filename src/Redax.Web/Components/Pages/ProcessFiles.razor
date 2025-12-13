@@ -1,0 +1,129 @@
+﻿@page "/ProcessFiles"
+@using System.Net.Http.Headers
+@using System.Text.Json
+@using Redax.Web.Model
+@inject IHttpClientFactory ClientFactory
+@rendermode InteractiveServer
+
+<PageTitle>File Processor</PageTitle>
+
+<h1>File Processor</h1>
+
+<p>
+    <label>
+        Select files to begin processing...
+        <InputFile OnChange="OnInputFileChange" multiple />
+    </label>
+</p>
+
+@if (files.Any())
+{
+    <div class="card">
+        <div class="card-body">
+            <ul>
+                @foreach (var file in files)
+                {
+                    <li>
+                        File: @file
+                        <br>
+                        @FileUpload(uploadResults, file, 
+                           out var result)
+                            <span>
+                                Uploaded: @result.Uploaded; Processed: @result.Processed
+                            </span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+}
+
+@code {
+    // modified from https://learn.microsoft.com/en-us/aspnet/core/blazor/file-uploads?view=aspnetcore-9.0
+
+    private List<string> files = [];
+    private List<FileResult> uploadResults = [];
+    private bool shouldRender;
+
+    protected override bool ShouldRender() => shouldRender;
+
+    private async Task OnInputFileChange(InputFileChangeEventArgs e)
+    {
+        shouldRender = false;
+        int maxFileSize = 1024 * 15;
+        var upload = false;
+
+        using var content = new MultipartFormDataContent();
+
+        foreach (var file in e.GetMultipleFiles())
+        {
+            if (uploadResults.SingleOrDefault(
+                f => f.Name == file.Name) is null)
+            {
+                try
+                {
+                    files.Add(file.Name);
+
+                    var stream = new LazyBrowserFileStream(file, maxFileSize);
+                    var fileContent = new StreamContent(stream);
+
+                    fileContent.Headers.ContentType = 
+                        new MediaTypeHeaderValue(file.ContentType);
+
+                    content.Add(
+                        content: fileContent,
+                        name: "\"files\"",
+                        fileName: file.Name);
+
+                    upload = true;
+                }
+                catch (Exception)
+                {
+                    uploadResults.Add(
+                        new()
+                        {
+                            Name = file.Name, 
+                            Uploaded = false
+                        });
+                }
+            }
+        }
+
+        if (upload)
+        {
+            var client = ClientFactory.CreateClient();
+
+            using var response = 
+                await client.PostAsync("http://localhost:5066/api/file", 
+                content);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                };
+
+                using var responseStream =
+                    await response.Content.ReadAsStreamAsync();
+
+                var newUploadResults = await JsonSerializer
+                    .DeserializeAsync<IList<FileResult>>(responseStream, options);
+
+                if (newUploadResults is not null)
+                {
+                    uploadResults = uploadResults.Concat(newUploadResults).ToList();
+                }
+            }
+        }
+
+        shouldRender = true;
+    }
+
+    private static bool FileUpload(IList<FileResult> uploadResults,
+        string? fileName, out FileResult result)
+    {
+        result = uploadResults.SingleOrDefault(f => f.Name == fileName) ?? new();
+        return result.Uploaded;
+    }
+}

@@ -56,7 +56,7 @@ namespace Redax.Domain
                     var redactedData = _runner.RedactData(data);
 
                     // now save to new output
-                    await File.WriteAllTextAsync($"{Path.GetFileNameWithoutExtension(file)}_sanitized.txt", redactedData, cancellationToken);
+                    await File.WriteAllTextAsync($"{_outputDirectory}\\{Path.GetFileNameWithoutExtension(file)}_sanitized.txt", redactedData, cancellationToken);
                     _logger.LogInformation("Redacted file {file} and saved to sanitized output at {directory}", file, _outputDirectory);
                 }
                 catch (Exception rdEx)
